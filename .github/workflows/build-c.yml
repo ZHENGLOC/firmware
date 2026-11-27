@@ -2,6 +2,9 @@
 name: RTLPlayground Custom Build
 
 on:
+  push:
+    branches:
+      - hyws-v1.04
   workflow_dispatch:
     inputs:
       machine:
@@ -12,10 +15,16 @@ on:
         options:
           - RUIYING_RY_4GT_2SX
           - HONGYAVISION_HYWS_SGT0204S
+          - HONGYAVISION_HYWS_SGT0204S_V1_04
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      MACHINE: ${{ inputs.machine || 'HONGYAVISION_HYWS_SGT0204S_V1_04' }}
 
     container:
       image: debian:trixie
@@ -52,21 +61,25 @@ jobs:
           git status
           sdcc --version
 
+      - name: Cache the patched SDCC
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: sdcc-${{ hashFiles('sdcc/*') }}
+
       - name: Build firmware
-        env:
-          MACHINE: ${{ inputs.machine }}
         run: |
           make MACHINE="$MACHINE"
 
       - name: Check firmware
         run: |
-          find output -type f -name "*.bin" \
+          find "output/$MACHINE" -maxdepth 1 -type f -name "rtlplayground-*.bin" \
             -exec ls -lh {} \; \
             -exec sha256sum {} \;
 
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
-          name: RTLPlayground-${{ inputs.machine }}
-          path: output/**/*.bin
+          name: RTLPlayground-${{ env.MACHINE }}
+          path: output/${{ env.MACHINE }}/rtlplayground-*.bin
           if-no-files-found: error
