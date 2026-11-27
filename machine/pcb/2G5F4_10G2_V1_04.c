@@ -40,12 +40,13 @@ __code const struct machine machine = {
 	.reset_pin = GPIO_NA,
 	.flash_sio = 1,
 	/*
-	 * V1.04 has two speed LEDs per copper and SFP port. A 10G link on
-	 * SFP1 lights the physical RJ45 port 4 group with the default mux;
-	 * SFP2 lights the physical RJ45 port 1 group. Use the pad grouping of
-	 * PCB_SWTG024AS_V2_1_0_19023 and reverse the copper LED groups to
-	 * match the observed front-panel positions. The middle ports,
-	 * individual colours and SFP lamp order still require hardware tests.
+	 * Measured on this V1.04 hardware using an individual LED-pad walk
+	 * over UART, with a working 10G SFP link as the reference.
+	 * RJ45 1: 9/10 (white/blue), 2: 12/15, 3: 18/21, 4: 24/25.
+	 * SFP1: 26/27 (1G-2.5G/10G), SFP2: 6/8.
+	 * Applying the full mux over UART lit only SFP1's 10G lamp at 10G.
+	 * SYS also remained dark on the stock firmware; leave it unchanged.
+	 * Copper actual-link/speed verification is still pending.
 	 */
 	.high_leds = { .mux = LED_28_SYS | LED_29, .enable = LED_27 | LED_28_SYS | LED_29 },
 	.port_led_set = { 0, 0, 0, 1, 0, 0, 0, 0, 1 },
@@ -66,11 +67,11 @@ __code const struct machine machine = {
 	.led_mux_custom = 1,
 	.led_mux = {
 		0x3f, 0x3f, 0x3f, 0x3f, 0x3f,
-		0x3f, 0x0c, 0x3f, 0x0d, 0x1c,
-		0x1d, 0x3f, 0x18, 0x3f, 0x3f,
-		0x19, 0x3f, 0x3f, 0x14, 0x3f,
-		0x3f, 0x15, 0x3f, 0x3f, 0x10,
-		0x11, 0x20, 0x21
+		0x3f, 0x20, 0x3f, 0x21, 0x10,
+		0x11, 0x3f, 0x14, 0x3f, 0x3f,
+		0x15, 0x3f, 0x3f, 0x18, 0x3f,
+		0x3f, 0x19, 0x3f, 0x3f, 0x1c,
+		0x1d, 0x0c, 0x0d
 	},
 };
 
@@ -79,16 +80,12 @@ MACHINE_CUSTOM_INIT(
 	reg_bit_set(RTL837X_REG_LED_MODE, 17);
 	reg_bit_clear(RTL837X_REG_LED_MODE, 9);
 	reg_bit_clear(RTL837X_REG_LED_MODE, 7);
-	/* Enable the populated port LED pads; LED27/28/29 are set above. */
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 6);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 8);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 9);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 10);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 12);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 15);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 18);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 21);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 24);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 25);
-	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 26);
+	/* Enable the 12 measured port pads; preserve the upper nibble
+	 * including the existing SYS/RLDP settings. */
+	reg_read_m(RTL837X_REG_LED_GLB_IO_EN);
+	sfr_mask_data(0, 0xff, 0x40);
+	sfr_mask_data(1, 0xff, 0x97);
+	sfr_mask_data(2, 0xff, 0x24);
+	sfr_mask_data(3, 0x0f, 0x0f);
+	reg_write_m(RTL837X_REG_LED_GLB_IO_EN);
 )
