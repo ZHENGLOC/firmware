@@ -69,7 +69,7 @@ jobs:
 
       - name: Build firmware
         run: |
-          make MACHINE="$MACHINE"
+          make CI=1 MACHINE="$MACHINE"
 
       - name: Check firmware
         run: |
