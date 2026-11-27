@@ -13,9 +13,9 @@
  * The first V1.04 build detected GPIO37 correctly but failed the EEPROM
  * read on SDA4. Other RTL8372 profiles using GPIO37/GPIO38 consistently
  * associate GPIO37 with logical port 3 / SDS0 / SDA3, and GPIO38 with
- * logical port 8 / SDS1 / SDA4. Follow that pairing pending hardware tests.
+ * logical port 8 / SDS1 / SDA4. Both slots have since been tested at 10G.
  *
- * Keep V1.01's copper port layout, flash, reset and LED settings unchanged.
+ * Keep V1.01's copper data port layout, flash and reset settings unchanged.
  */
 
 __code const struct machine machine = {
@@ -39,16 +39,56 @@ __code const struct machine machine = {
 	/* Inherited from V1.01; reset button wiring is unverified on V1.04. */
 	.reset_pin = GPIO_NA,
 	.flash_sio = 1,
-	.high_leds = { .mux = LED_27 | LED_29, .enable = LED_28_SYS | LED_29 },
-	.port_led_set = { 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	.led_sets = { { LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT | LEDS_10G,
-			LEDS_2G5 | LEDS_LINK | LEDS_10G,
-			LEDS_1G | LEDS_LINK,
-			0 },
-		    },
+	/*
+	 * V1.04 has two speed LEDs per copper and SFP port. A 10G link on
+	 * SFP1 lights the physical RJ45 port 4 group with the default mux;
+	 * SFP2 lights the physical RJ45 port 1 group. Use the pad grouping of
+	 * PCB_SWTG024AS_V2_1_0_19023 and reverse the copper LED groups to
+	 * match the observed front-panel positions. The middle ports,
+	 * individual colours and SFP lamp order still require hardware tests.
+	 */
+	.high_leds = { .mux = LED_28_SYS | LED_29, .enable = LED_27 | LED_28_SYS | LED_29 },
+	.port_led_set = { 0, 0, 0, 1, 0, 0, 0, 0, 1 },
+	.led_sets = {
+		{	/* Copper: white 2.5G; blue 1G/100M/10M link/activity */
+			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
+			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
+			0,
+			0
+		},
+		{	/* SFP: separate 1G/2.5G and 10G indicators */
+			LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_LINK | LEDS_ACT,
+			LEDS_10G | LEDS_LINK | LEDS_ACT,
+			0,
+			0
+		},
+	},
+	.led_mux_custom = 1,
+	.led_mux = {
+		0x3f, 0x3f, 0x3f, 0x3f, 0x3f,
+		0x3f, 0x0c, 0x3f, 0x0d, 0x1c,
+		0x1d, 0x3f, 0x18, 0x3f, 0x3f,
+		0x19, 0x3f, 0x3f, 0x14, 0x3f,
+		0x3f, 0x15, 0x3f, 0x3f, 0x10,
+		0x11, 0x20, 0x21
+	},
 };
 
-/* Keep the V1.01 LED workaround until V1.04's LEDs can be tested. */
 MACHINE_CUSTOM_INIT(
+	/* Match the LED mode of the reference two-lamp layout. */
+	reg_bit_set(RTL837X_REG_LED_MODE, 17);
+	reg_bit_clear(RTL837X_REG_LED_MODE, 9);
+	reg_bit_clear(RTL837X_REG_LED_MODE, 7);
+	/* Enable the populated port LED pads; LED27/28/29 are set above. */
 	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 6);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 8);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 9);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 10);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 12);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 15);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 18);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 21);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 24);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 25);
+	reg_bit_set(RTL837X_REG_LED_GLB_IO_EN, 26);
 )
