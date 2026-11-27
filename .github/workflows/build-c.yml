@@ -1,0 +1,47 @@
+
+name: RTLPlayground Custom Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      machine:
+        description: '选择交换机型号'
+        required: true
+        type: choice
+        default: RUIYING_RY_4GT_2SX
+        options:
+          - RUIYING_RY_4GT_2SX
+          - HONGYAVISION_HYWS_SGT0204S
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y make gcc sdcc xxd python-is-python3 libjson-c-dev git
+
+      - name: Build firmware
+        env:
+          MACHINE: ${{ inputs.machine }}
+        run: |
+          sdcc --version
+          make MACHINE="$MACHINE"
+
+      - name: Check firmware
+        run: |
+          ls -lh output/
+          sha256sum output/*.bin
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: RTLPlayground-${{ inputs.machine }}
+          path: output/*.bin
+          if-no-files-found: error
