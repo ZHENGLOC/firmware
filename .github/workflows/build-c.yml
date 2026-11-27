@@ -25,7 +25,7 @@ jobs:
       - name: Install dependencies
         run: |
           apt-get update
-          apt-get install -y make gcc sdcc xxd python-is-python3 libjson-c-dev git
+          apt-get install -y make gcc sdcc xxd python-is-python3 libjson-c-dev zlib1g-dev git jq
 
       - name: Build firmware
         env:
@@ -36,12 +36,11 @@ jobs:
 
       - name: Check firmware
         run: |
-          ls -lh output/
-          sha256sum output/*.bin
+          find output -type f -name "*.bin" -exec ls -lh {} \; -exec sha256sum {} \;
 
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
           name: RTLPlayground-${{ inputs.machine }}
-          path: output/*.bin
+          path: output/**/*.bin
           if-no-files-found: error
